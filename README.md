@@ -1,39 +1,38 @@
-# Fossify Gallery
+# Gallery + Text Grab
 
-<img alt="Logo" src="graphics/icon.webp" width="120" />
+An unofficial copy of [Fossify Gallery](https://github.com/FossifyOrg/Gallery) with a **Copy text** button in the image editor. Take a screenshot, tap edit, and copy the text out of it, offline.
 
-<a href='https://play.google.com/store/apps/details?id=org.fossify.gallery'><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png' height=80/></a> <a href="https://f-droid.org/en/packages/org.fossify.gallery/"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on-en.svg" alt="Get it on F-Droid" height=80/></a> <a href="https://apt.izzysoft.de/fdroid/index/apk/org.fossify.gallery"><img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png" alt="Get it on IzzyOnDroid" height=80/></a>
+**[Download the APK](https://github.com/hookseye/Gallery-TextGrab/releases/latest)**
 
-Unleash memories, not personal data. Fossify Gallery is the ultimate photo and video app that's as powerful as it is private. No ads, no unnecessary permissions – just a seamless experience tailored for you.
+> Modified from Fossify Gallery 1.14.3 on 30 December 2026. The Fossify team does not make or support this version, so please report problems [here](https://github.com/hookseye/Gallery-TextGrab/issues), not to them.
 
-**🖼️ PHOTO EDITING AT YOUR FINGERTIPS:**  
-Enhance your photos with our basic yet powerful photo editor. Crop, resize, rotate, flip, draw, and apply stunning filters, all without compromising your privacy. Take control of your memories like never before.
+## Setup
 
-**🌐 PRIVACY FIRST, ALWAYS:**  
-Your privacy matters. Ditch the data-hungry giants. Fossify Gallery puts you in control. Strip away EXIF metadata like GPS coordinates and camera details, keeping your memories yours, and yours alone.
+1. Install [Text Grab](https://github.com/hookseye/TextGrab/releases/latest) (Android 11 or newer, ARM phones). The button opens the image there, and nothing else in the gallery needs it.
+2. Install the APK from this page. It has its own app ID, so it sits beside the original gallery.
+3. Open an image for editing from any app, then choose **Gallery + Text Grab** and **Always**. Android may ask once for PNG and once for JPG. If the original gallery opens instead, clear its defaults in App info.
 
-**🔒 SUPERIOR SECURITY:**  
-Lock down your memories with pin, pattern, or fingerprint protection. Secure specific photos, videos, or the entire app – you decide who gets access. Peace of mind, guaranteed.
+The button is at the bottom right of the editor. If you have cropped or rotated the image, Text Grab gets that version. Otherwise it gets the original.
 
-**🔄 RECOVER WITH EASE:**  
-Breathe easy, accidents happen! Fossify Gallery's built-in recycle bin lets you recover deleted photos and videos in seconds. No more lost treasures, just pure relief.
+## What is different
 
-**🎨 YOUR GALLERY, YOUR STYLE:**  
-Customize the look, feel, and functionality to match your style. From UI themes to function buttons, Fossify Gallery gives you the creative freedom you crave.
+- The Copy text button
+- Its own name and app ID (`org.fossify.gallery.textgrab`)
+- The editor no longer reuses an outdated copy when you edit an image again after overwriting it
+- About no longer links to the Fossify bug tracker, and its FAQ says this is a modified version
 
-**📷 UNIVERSAL FORMAT FREEDOM:**  
-JPEG, JPEG XL, PNG, MP4, MKV, RAW, SVG, GIF, AVIF, videos, and more – we've got your memories covered, in any format you choose. No restrictions, just limitless possibilities.
+There are no automatic updates. Tested on an Android 16 emulator only.
 
-**✨ MATERIAL DESIGN WITH DYNAMIC THEMES:**  
-Experience the beauty of intuitive material design with dynamic themes. Want more? Dive into custom themes and make your gallery truly unique.
+## Build
 
-➡️ Explore more Fossify apps: https://www.fossify.org<br>
-➡️ Open-Source Code: https://www.github.com/FossifyOrg<br>
-➡️ Join the community on Reddit: https://www.reddit.com/r/Fossify<br>
-➡️ Connect on Telegram: https://t.me/Fossify
+Needs JDK 17 or newer and the Android SDK (platform 36). For a signed APK, first copy `keystore.properties_sample` to `keystore.properties` and fill it in.
 
-<div align="center">
-<img alt="App image" src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_en-US.png" width="30%">
-<img alt="App image" src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_en-US.png" width="30%">
-<img alt="App image" src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_en-US.png" width="30%">
-</div>
+```
+./gradlew :app:assembleFossRelease
+```
+
+The changes are on the `text-grab` branch, on top of the `1.14.3` tag.
+
+## License
+
+[GPL-3.0](LICENSE), like the original. All credit for the gallery goes to [Fossify](https://www.fossify.org) and its contributors.

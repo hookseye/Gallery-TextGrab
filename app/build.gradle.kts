@@ -40,6 +40,8 @@ android {
         targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
         versionName = project.property("VERSION_NAME").toString()
         versionCode = baseVersionCode
+        // Fossify Commons looks for the launcher icons under the app ID, without ".debug".
+        manifestPlaceholders["launcherPackage"] = project.property("APP_ID").toString()
     }
 
     signingConfigs {
@@ -125,7 +127,7 @@ android {
         )
     }
 
-    namespace = project.property("APP_ID").toString()
+    namespace = "org.fossify.gallery"
 
     lint {
         checkReleaseBuilds = false

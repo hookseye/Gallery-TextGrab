@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -9,9 +10,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.provider.MediaStore
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.FileProvider
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
@@ -24,7 +28,12 @@ import com.bumptech.glide.request.target.Target
 import com.canhub.cropper.CropImageView
 import com.zomato.photofilters.FilterPack
 import com.zomato.photofilters.imageprocessors.Filter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.fossify.commons.dialogs.ColorPickerDialog
+import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.setFillWithStroke
 import org.fossify.commons.extensions.beGone
@@ -42,6 +51,7 @@ import org.fossify.commons.extensions.getRealPathFromURI
 import org.fossify.commons.extensions.isGone
 import org.fossify.commons.extensions.isPathOnOTG
 import org.fossify.commons.extensions.isVisible
+import org.fossify.commons.extensions.launchViewIntent
 import org.fossify.commons.extensions.onGlobalLayout
 import org.fossify.commons.extensions.onSeekBarChangeListener
 import org.fossify.commons.extensions.rescanPaths
@@ -84,6 +94,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 import kotlin.math.max
+import kotlin.math.sqrt
 
 class EditActivity : BaseCropActivity() {
     companion object {
@@ -103,6 +114,14 @@ class EditActivity : BaseCropActivity() {
 
         private const val CROP_ROTATE_NONE = 0
         private const val CROP_ROTATE_ASPECT_RATIO = 1
+
+        private const val BUSY_ALPHA = 0.4f
+        private const val TEXT_GRAB_QUALITY = 95
+        private const val TEXT_GRAB_PACKAGE = "dev.textgrab"
+        private const val TEXT_GRAB_URL = "https://github.com/hookseye/TextGrab/releases/latest"
+        private const val TEXT_GRAB_FILENAME = "text-grab"
+        private const val TEXT_GRAB_MAX_PNG_PIXELS = 5_000_000 // covers a 1440 x 3200 screenshot
+        private const val TEXT_GRAB_MAX_PIXELS = 12_000_000.0 // it shrinks larger images anyway
     }
 
     private lateinit var saveUri: Uri
@@ -427,6 +446,8 @@ class EditActivity : BaseCropActivity() {
         return Glide.with(applicationContext)
             .asBitmap()
             .load(uri)
+            .skipMemoryCache(true)
+            .diskCacheStrategy(DiskCacheStrategy.NONE) // the file may have been overwritten since
             .submit(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL)
             .get()
     }
@@ -496,6 +517,82 @@ class EditActivity : BaseCropActivity() {
         }
     }
 
+    /**
+     * Opens the image in Text Grab, a separate app, to pick text to copy. While cropping, it gets
+     * the cropped and rotated image. Otherwise it gets the original, as filters and drawings only
+     * make text harder to read.
+     */
+    private fun grabText() {
+        val button = binding.bottomEditorPrimaryActions.bottomPrimaryTextGrab
+        val isCropping = binding.cropImageView.isVisible()
+        button.isEnabled = false
+        button.alpha = BUSY_ALPHA
+        lifecycleScope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val bitmap = if (isCropping) binding.cropImageView.getCroppedImage() else getOriginalBitmap()
+                    bitmap?.let(::writeTextGrabFile)
+                }
+
+                if (file == null) {
+                    toast(org.fossify.commons.R.string.unknown_error_occurred)
+                } else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    openInTextGrab(file)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showErrorToast(e)
+            } catch (_: OutOfMemoryError) {
+                toast(org.fossify.commons.R.string.out_of_memory_error)
+            } finally {
+                button.isEnabled = true
+                button.alpha = 1f
+            }
+        }
+    }
+
+    private fun writeTextGrabFile(bitmap: Bitmap): File {
+        val shrink = sqrt(TEXT_GRAB_MAX_PIXELS / (bitmap.width.toDouble() * bitmap.height))
+        val image = if (shrink < 1) {
+            bitmap.scale(
+                width = (bitmap.width * shrink).toInt().coerceAtLeast(1),
+                height = (bitmap.height * shrink).toInt().coerceAtLeast(1)
+            )
+        } else {
+            bitmap
+        }
+
+        // JPEG blurs small text and turns transparent areas black, but PNG is very slow for large photos.
+        val isLarge = image.width * image.height > TEXT_GRAB_MAX_PNG_PIXELS
+        val format = if (isLarge && !image.hasAlpha()) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
+        val file = File(cacheDir, TEXT_GRAB_FILENAME)
+        file.outputStream().use { image.compress(format, TEXT_GRAB_QUALITY, it) }
+        return file
+    }
+
+    private fun openInTextGrab(file: File) {
+        val uri = FileProvider.getUriForFile(this, "${BuildConfig.APPLICATION_ID}.provider", file)
+        val intent = Intent(Intent.ACTION_SEND)
+            .setPackage(TEXT_GRAB_PACKAGE)
+            .setType("image/*")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            ConfirmationDialog(
+                activity = this,
+                messageId = R.string.text_grab_needed,
+                positive = org.fossify.commons.R.string.ok,
+                negative = org.fossify.commons.R.string.cancel
+            ) {
+                launchViewIntent(TEXT_GRAB_URL)
+            }
+        }
+    }
+
     private fun getFiltersAdapter(): FiltersAdapter? {
         return binding.bottomEditorFilterActions.bottomActionsFilterList.adapter as? FiltersAdapter
     }
@@ -519,10 +616,15 @@ class EditActivity : BaseCropActivity() {
         binding.bottomEditorPrimaryActions.bottomPrimaryDraw.setOnClickListener {
             bottomDrawClicked()
         }
+
+        binding.bottomEditorPrimaryActions.bottomPrimaryTextGrab.setOnClickListener {
+            grabText()
+        }
         arrayOf(
             binding.bottomEditorPrimaryActions.bottomPrimaryFilter,
             binding.bottomEditorPrimaryActions.bottomPrimaryCropRotate,
-            binding.bottomEditorPrimaryActions.bottomPrimaryDraw
+            binding.bottomEditorPrimaryActions.bottomPrimaryDraw,
+            binding.bottomEditorPrimaryActions.bottomPrimaryTextGrab
         ).forEach {
             it.showContentDescriptionOnLongClick()
         }

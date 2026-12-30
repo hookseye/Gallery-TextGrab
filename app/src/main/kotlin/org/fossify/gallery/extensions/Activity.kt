@@ -74,6 +74,7 @@ fun Activity.setAs(path: String) {
 }
 
 fun Activity.openPath(path: String, forceChooser: Boolean, extras: HashMap<String, Boolean> = HashMap()) {
+    extras[IS_FROM_GALLERY] = true // Fossify Commons only adds this for the original app ID
     openPathIntent(path, forceChooser, BuildConfig.APPLICATION_ID, extras = extras)
 }
 
@@ -150,6 +151,7 @@ fun SimpleActivity.launchAbout() {
         faqItems.removeIf { it.text == R.string.faq_8_text }
     }
 
+    faqItems.add(0, FAQItem(R.string.modified_version_title, R.string.modified_version_text))
     startAboutActivity(R.string.app_name, licenses, BuildConfig.VERSION_NAME, faqItems, true)
 }
 
